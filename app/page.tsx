@@ -1,103 +1,183 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import type React from "react";
+
+import { useEffect, useState, useMemo } from "react";
+import { usePosts } from "@/hooks/use-posts";
+import { useAuth } from "@/hooks/use-auth";
+import { Navbar } from "@/components/navbar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Search } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { PostCard } from "@/components/post-card";
+
+export default function HomePage() {
+  const { posts, loading, getFilteredPosts } = usePosts();
+  const { isAuthenticated } = useAuth();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTag, setSelectedTag] = useState("");
+  const searchParams = useSearchParams();
+
+  // Initialize search query from URL
+  useEffect(() => {
+    const searchFromUrl = searchParams.get("search");
+    if (searchFromUrl) {
+      setSearchQuery(searchFromUrl);
+    }
+  }, [searchParams]);
+
+  // Memoize filtered posts to prevent infinite loops
+  const filteredPosts = useMemo(() => {
+    return getFilteredPosts(searchQuery, selectedTag);
+  }, [posts, searchQuery, selectedTag, getFilteredPosts]);
+
+  const allTags = useMemo(() => {
+    return Array.from(new Set(posts.flatMap((post) => post.tags)));
+  }, [posts]);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Navbar />
+        <div className="flex items-center justify-center min-h-[50vh]">
+          <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <div className="min-h-screen bg-background">
+      <Navbar />
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+      <main className="container mx-auto px-4 py-8">
+        {!isAuthenticated && (
+          <div className="text-center py-12 mb-8 bg-gradient-to-r from-primary/10 to-secondary/10 rounded-lg">
+            <h1 className="text-4xl font-bold mb-4">Welcome to BlogSpace</h1>
+            <p className="text-xl text-muted-foreground mb-6">
+              Discover amazing stories, thinking, and expertise from writers on
+              any topic.
+            </p>
+            <Button asChild size="lg">
+              <Link href="/register">Start Reading</Link>
+            </Button>
+          </div>
+        )}
+
+        <div className="flex flex-col lg:flex-row gap-8">
+          <div className="lg:w-2/3">
+            <div className="mb-6">
+              <form
+                onSubmit={handleSearch}
+                className="flex gap-2 mb-4 md:hidden"
+              >
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                  <Input
+                    type="search"
+                    placeholder="Search posts..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+                <Button type="submit">Search</Button>
+              </form>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant={selectedTag === "" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setSelectedTag("")}
+                >
+                  All
+                </Button>
+                {allTags.map((tag) => (
+                  <Button
+                    key={tag}
+                    variant={selectedTag === tag ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setSelectedTag(tag)}
+                  >
+                    {tag}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {filteredPosts.length === 0 ? (
+              <div className="text-center py-12">
+                <h3 className="text-lg font-semibold mb-2">No posts found</h3>
+                <p className="text-muted-foreground">
+                  {searchQuery || selectedTag
+                    ? "Try adjusting your search or filter criteria."
+                    : "Be the first to create a post!"}
+                </p>
+                {isAuthenticated && (
+                  <Button asChild className="mt-4">
+                    <Link href="/create">Create Post</Link>
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div>
+                {filteredPosts.map((post, index) => (
+                  <PostCard key={index} post={post} />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:w-1/3">
+            <div className="sticky top-24">
+              <div className="bg-card rounded-lg p-6 mb-6">
+                <h3 className="font-semibold mb-4">Trending Tags</h3>
+                <div className="flex flex-wrap gap-2">
+                  {allTags.slice(0, 10).map((tag) => (
+                    <Badge
+                      key={tag}
+                      variant="secondary"
+                      className="cursor-pointer hover:bg-primary hover:text-primary-foreground"
+                      onClick={() => setSelectedTag(tag)}
+                    >
+                      {tag}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+
+              {isAuthenticated && (
+                <div className="bg-card rounded-lg p-6">
+                  <h3 className="font-semibold mb-4">Quick Actions</h3>
+                  <div className="space-y-2">
+                    <Button
+                      asChild
+                      className="w-full bg-transparent"
+                      variant="outline"
+                    >
+                      <Link href="/create">Write a Story</Link>
+                    </Button>
+                    <Button
+                      asChild
+                      className="w-full bg-transparent"
+                      variant="outline"
+                    >
+                      <Link href="/profile">View Your Posts</Link>
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
     </div>
   );
 }
